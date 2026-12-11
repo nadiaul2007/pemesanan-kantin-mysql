@@ -1,11 +1,18 @@
-FROM php:8.3-apache
-RUN apt-get update && apt-get install -y libpq-dev libsqlite3-dev default-libmysqlclient-dev \
-    && docker-php-ext-install pdo pdo_mysql pdo_pgsql pdo_sqlite \
-    && a2enmod rewrite \
+FROM php:8.3-cli
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        default-libmysqlclient-dev \
+        libsqlite3-dev \
+    && docker-php-ext-install pdo_mysql pdo_sqlite \
     && rm -rf /var/lib/apt/lists/*
-ENV APACHE_DOCUMENT_ROOT=/var/www/html
+
 WORKDIR /var/www/html
+
 COPY . /var/www/html/
-RUN chown -R www-data:www-data /var/www/html \
-    && sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf /etc/apache2/apache2.conf
-EXPOSE 80
+
+RUN chown -R www-data:www-data /var/www/html
+
+EXPOSE 8080
+
+CMD ["sh", "-c", "php -S 0.0.0.0:${PORT:-8080} -t /var/www/html"]
