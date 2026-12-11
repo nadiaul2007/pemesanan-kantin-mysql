@@ -1,0 +1,1 @@
+document.addEventListener('DOMContentLoaded',()=>{const btn=document.querySelector('.mobile-menu');const nav=document.querySelector('.site-header nav');if(btn&&nav)btn.addEventListener('click',()=>nav.classList.toggle('open'));document.querySelectorAll('[data-confirm]').forEach(el=>el.addEventListener('click',e=>{if(!confirm(el.dataset.confirm))e.preventDefault()}));});
