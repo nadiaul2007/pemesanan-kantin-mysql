@@ -2,7 +2,7 @@
 require_once __DIR__ . '/config.php';
 $pageTitle = 'Beranda';
 $products = get_products();
-require __DIR__ . '/Partials/header.php';
+require __DIR__ . '/partials/header.php';
 ?>
 <section class="hero">
   <div class="hero-copy">
