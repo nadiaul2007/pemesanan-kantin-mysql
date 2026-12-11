@@ -1,0 +1,1 @@
+</main><footer class="site-footer"><div class="footer-brand">♡ KantinKita.</div><p>Made with love for hungry students. ✿</p><span>© <?= date('Y') ?> KantinKita · Pemesanan Kantin Kampus</span></footer><script src="assets/app.js"></script></body></html>
