@@ -1,3 +1,119 @@
-<?php require_once __DIR__.'/config.php';if(is_admin())redirect('admin/index.php');$error='';if($_SERVER['REQUEST_METHOD']==='POST'){$s=db()->prepare('SELECT * FROM admins WHERE username=?');$s->execute([trim($_POST['username']??'')]);$a=$s->fetch();if($a&&password_verify($_POST['password']??'',$a['password'])){session_regenerate_id(true);$_SESSION['admin_id']=$a['id'];$_SESSION['admin_name']=$a['username'];redirect('admin/index.php');}$error='Username atau password salah.';}$pageTitle='Login Admin';require __DIR__.'/Partials/header.php'; ?>
-<div class="auth-wrap"><div class="auth-icon">🎀</div><div class="form-card"><div class="center"><span class="eyebrow">AREA KHUSUS PENGELOLA</span><h1 class="page-title">Hai, Admin!</h1><p class="muted">Masuk untuk mengelola kantin.</p></div><?php if($error): ?><div class="alert error"><?= e($error) ?></div><?php endif; ?><form method="post"><div class="field"><label>Username</label><input name="username" required value="<?= e($_POST['username']??'') ?>"></div><div class="field"><label>Password</label><input type="password" name="password" required></div><button class="btn btn-primary btn-wide">Masuk dashboard →</button></form><p class="notice center">Login awal: <b>admin</b> / <b>kantin123</b><br>Segera ubah password sebelum website dipublikasikan.</p></div></div>
-<?php require __DIR__.'/Partials/footer.php'; ?>
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/config.php';
+
+// Jika admin sudah login, langsung ke dashboard.
+if (is_admin()) {
+    redirect('admin/index.php');
+}
+
+$error = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $username = trim($_POST['username'] ?? '');
+    $password = $_POST['password'] ?? '';
+
+    // Cari akun admin berdasarkan username.
+    $s = db()->prepare('SELECT * FROM admins WHERE username = ? LIMIT 1');
+    $s->execute([$username]);
+    $a = $s->fetch();
+
+    // Mendukung kedua nama kolom password.
+    $storedHash = '';
+
+    if ($a) {
+        $storedHash = $a['password_hash'] ?? $a['password'] ?? '';
+    }
+
+    // Periksa password.
+    if ($a && $storedHash !== '' && password_verify($password, $storedHash)) {
+        session_regenerate_id(true);
+
+        $_SESSION['admin_id'] = $a['id'];
+        $_SESSION['admin_name'] = $a['username'];
+
+        redirect('admin/index.php');
+    }
+
+    $error = 'Username atau password salah.';
+}
+
+$pageTitle = 'Login Admin';
+
+require __DIR__ . '/partials/header.php';
+?>
+
+<div class="kk-login-page">
+
+    <div class="kk-login-decoration kk-login-decoration-one">♡</div>
+    <div class="kk-login-decoration kk-login-decoration-two">✿</div>
+
+    <div class="kk-login-card">
+
+        <div class="kk-login-icon">🎀</div>
+
+        <span class="kk-login-label">
+            AREA KHUSUS PENGELOLA
+        </span>
+
+        <h1>
+            Selamat Datang,<br>
+            Admin! ♡
+        </h1>
+
+        <p class="kk-login-description">
+            Kelola pesanan, produk, dan aktivitas
+            KantinKita dengan mudah.
+        </p>
+
+        <?php if ($error): ?>
+            <div class="kk-login-error">
+                ⚠️ <?= e($error) ?>
+            </div>
+        <?php endif; ?>
+
+        <form method="post" class="kk-login-form">
+
+            <div class="kk-login-field">
+                <label for="username">Username</label>
+
+                <input
+                    type="text"
+                    id="username"
+                    name="username"
+                    placeholder="Masukkan username"
+                    value="<?= e($_POST['username'] ?? '') ?>"
+                    autocomplete="username"
+                    required
+                >
+            </div>
+
+            <div class="kk-login-field">
+                <label for="password">Password</label>
+
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    placeholder="Masukkan password"
+                    autocomplete="current-password"
+                    required
+                >
+            </div>
+
+            <button type="submit" class="kk-login-button">
+                Masuk ke Dashboard <span>→</span>
+            </button>
+
+        </form>
+
+        <div class="kk-login-footer">
+            <span>♡</span>
+            KantinKita · Admin Panel
+        </div>
+
+    </div>
+</div>
+
+<?php require __DIR__ . '/partials/footer.php'; ?>
