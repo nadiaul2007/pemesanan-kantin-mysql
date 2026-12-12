@@ -55,7 +55,7 @@ if ($lookup !== '') {
     }
 }
 
-require __DIR__ . '/Partials/header.php';
+require __DIR__ . '/partials/header.php';
 ?>
 
 <section class="kk-track-hero">
@@ -265,4 +265,4 @@ require __DIR__ . '/Partials/header.php';
 
 <?php endif; ?>
 
-<?php require __DIR__ . '/Partials/footer.php'; ?>
+<?php require __DIR__ . '/partials/footer.php'; ?>
