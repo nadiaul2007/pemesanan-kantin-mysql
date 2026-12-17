@@ -7407,3 +7407,91 @@ body:has(.kk-report-page) > main.container {
 .kk-product-image-area .kk-product-emoji {
     font-size: 65px;
 }
+
+
+/* PERBAIKAN SUSUNAN MENU PINTASAN */
+
+.kk-dash-panels {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) !important;
+    align-items: start !important;
+    gap: 22px !important;
+}
+
+.kk-dash-chart {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 0 !important;
+    min-width: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+}
+
+.kk-dash-chart > .kk-dash-panel-heading,
+.kk-dash-chart > .kk-dash-panel-description,
+.kk-dash-chart > .kk-dash-shortcuts {
+    display: flex !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    grid-column: auto !important;
+    grid-row: auto !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+}
+
+.kk-dash-chart > .kk-dash-panel-heading {
+    align-items: center !important;
+    justify-content: space-between !important;
+    margin-bottom: 12px !important;
+}
+
+.kk-dash-chart > .kk-dash-panel-description {
+    margin-top: 0 !important;
+    margin-bottom: 18px !important;
+}
+
+.kk-dash-chart > .kk-dash-shortcuts {
+    flex-direction: column !important;
+    gap: 12px !important;
+}
+
+.kk-dash-shortcuts > a {
+    display: flex !important;
+    position: relative !important;
+    width: 100% !important;
+    min-height: 75px !important;
+    box-sizing: border-box !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    margin: 0 !important;
+}
+
+.kk-dash-recent {
+    min-width: 0 !important;
+    height: auto !important;
+    overflow: hidden !important;
+}
+
+.kk-dash-footer {
+    position: relative !important;
+    clear: both !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    margin-top: 24px !important;
+}
+
+@media (max-width: 1050px) {
+    .kk-dash-panels {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+@media (max-width: 600px) {
+    .kk-dash-panels {
+        grid-template-columns: 1fr !important;
+    }
+}

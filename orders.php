@@ -1,32 +1,62 @@
+
 <?php
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/queue.php';
+
+$pdo = db();
+queue_ensure_schema($pdo);
 
 $pageTitle = 'Pantau Pesanan';
 $order = null;
 $items = [];
 $found = null;
+$statusIndex = -1;
+$isCancelled = false;
 
+function queue_display_code(array $order): string
+{
+    if (
+        !empty($order['queue_number']) &&
+        !empty($order['queue_date'])
+    ) {
+        return 'A-' . str_pad(
+            (string) $order['queue_number'],
+            3,
+            '0',
+            STR_PAD_LEFT
+        );
+    }
+
+    return 'Pesanan lama';
+}
+
+// Menampilkan pesanan yang baru saja berhasil dibuat.
 if (isset($_GET['success']) && isset($_SESSION['last_order'])) {
-    $s = db()->prepare('SELECT * FROM orders WHERE id = ?');
+    $s = $pdo->prepare('SELECT * FROM orders WHERE id = ?');
     $s->execute([$_SESSION['last_order']]);
     $order = $s->fetch();
 
     if ($order) {
-        $s = db()->prepare('SELECT * FROM order_items WHERE order_id = ?');
+        $s = $pdo->prepare(
+            'SELECT * FROM order_items WHERE order_id = ?'
+        );
         $s->execute([$order['id']]);
         $items = $s->fetchAll();
     }
 }
 
+// Pencarian tetap menggunakan ID pesanan agar riwayat lama tetap bisa dicari.
 $lookup = trim($_GET['kode'] ?? '');
 
 if ($lookup !== '') {
-    $s = db()->prepare('SELECT * FROM orders WHERE id = ?');
+    $s = $pdo->prepare('SELECT * FROM orders WHERE id = ?');
     $s->execute([(int) $lookup]);
     $found = $s->fetch();
 
     if ($found) {
-        $s = db()->prepare('SELECT * FROM order_items WHERE order_id = ?');
+        $s = $pdo->prepare(
+            'SELECT * FROM order_items WHERE order_id = ?'
+        );
         $s->execute([$found['id']]);
         $found['items'] = $s->fetchAll();
 
@@ -42,8 +72,6 @@ if ($lookup !== '') {
             3 => ['completed', 'complete', 'selesai', 'diambil', 'done']
         ];
 
-        $statusIndex = -1;
-
         foreach ($statusAliases as $index => $aliases) {
             if (in_array($statusText, $aliases, true)) {
                 $statusIndex = $index;
@@ -51,7 +79,11 @@ if ($lookup !== '') {
             }
         }
 
-        $isCancelled = in_array($statusText, ['cancelled', 'canceled', 'dibatalkan'], true);
+        $isCancelled = in_array(
+            $statusText,
+            ['cancelled', 'canceled', 'dibatalkan'],
+            true
+        );
     }
 }
 
@@ -87,10 +119,17 @@ require __DIR__ . '/partials/header.php';
         <div class="kk-track-success-icon">✓</div>
         <div>
             <strong>Yeay! Pesanan berhasil dibuat!</strong>
-            <p>Simpan kode pesanan ini untuk melihat perkembangannya.</p>
+            <p>Simpan nomor antrean ini untuk melihat perkembangan pesananmu.</p>
+
             <div class="kk-track-success-code">
-                Kode pesanan: <b>#<?= (int) $order['id'] ?></b>
+                Nomor antrean:
+                <b><?= e(queue_display_code($order)) ?></b>
             </div>
+
+            <small>
+                Kode pesanan untuk pencarian:
+                <b>#<?= (int) $order['id'] ?></b>
+            </small>
         </div>
     </div>
 <?php endif; ?>
@@ -100,11 +139,14 @@ require __DIR__ . '/partials/header.php';
     <div class="kk-track-search-heading">
         <span class="kk-track-small-label">CEK PERKEMBANGAN</span>
         <h2>Lacak pesananmu</h2>
-        <p>Masukkan nomor kode pesanan yang kamu dapatkan setelah checkout.</p>
+        <p>
+            Masukkan kode pesanan yang kamu dapatkan setelah checkout.
+        </p>
     </div>
 
     <form class="kk-track-form" method="get">
         <label for="kode-pesanan">Kode pesanan</label>
+
         <div class="kk-track-input-wrap">
             <span>#</span>
             <input
@@ -117,13 +159,15 @@ require __DIR__ . '/partials/header.php';
                 value="<?= e($lookup) ?>"
             >
         </div>
+
         <button type="submit" class="kk-track-button">
             Lacak Pesanan <span>→</span>
         </button>
     </form>
 
     <div class="kk-track-hint">
-        <span>♡</span> Pastikan kode pesanan yang dimasukkan sudah benar.
+        <span>♡</span>
+        Masukkan kode pesanan, bukan nomor antrean.
     </div>
 </section>
 
@@ -135,7 +179,10 @@ require __DIR__ . '/partials/header.php';
                 <span class="kk-track-small-label">ORDER DETAILS</span>
                 <h2>Detail pesananmu ♡</h2>
             </div>
-            <span class="kk-order-number">#<?= (int) $found['id'] ?></span>
+
+            <span class="kk-order-number">
+                #<?= (int) $found['id'] ?>
+            </span>
         </div>
 
         <div class="kk-order-customer">
@@ -146,6 +193,14 @@ require __DIR__ . '/partials/header.php';
             </div>
         </div>
 
+        <div class="kk-order-queue-info">
+            <span>🎟️</span>
+            <div>
+                <small>Nomor antrean</small>
+                <strong><?= e(queue_display_code($found)) ?></strong>
+            </div>
+        </div>
+
         <div class="kk-order-status-box">
             <div class="kk-order-status-top">
                 <div>
@@ -153,8 +208,10 @@ require __DIR__ . '/partials/header.php';
                     <h3>Perjalanan pesanan</h3>
                 </div>
 
-                <?php if (!empty($isCancelled)): ?>
-                    <span class="kk-status-pill cancelled">Dibatalkan</span>
+                <?php if ($isCancelled): ?>
+                    <span class="kk-status-pill cancelled">
+                        Dibatalkan
+                    </span>
                 <?php else: ?>
                     <span class="kk-status-pill">
                         <?= e($found['status']) ?>
@@ -162,13 +219,17 @@ require __DIR__ . '/partials/header.php';
                 <?php endif; ?>
             </div>
 
-            <?php if (!empty($isCancelled)): ?>
+            <?php if ($isCancelled): ?>
 
                 <div class="kk-order-cancelled">
                     <span>♡</span>
                     <div>
                         <strong>Pesanan dibatalkan</strong>
-                        <p>Pesanan ini telah dibatalkan. Silakan hubungi admin kantin jika membutuhkan informasi lebih lanjut.</p>
+                        <p>
+                            Pesanan ini telah dibatalkan.
+                            Silakan hubungi admin kantin jika membutuhkan
+                            informasi lebih lanjut.
+                        </p>
                     </div>
                 </div>
 
@@ -176,10 +237,26 @@ require __DIR__ . '/partials/header.php';
 
                 <?php
                 $steps = [
-                    ['icon' => '📝', 'title' => 'Menunggu', 'desc' => 'Pesanan diterima'],
-                    ['icon' => '👩‍🍳', 'title' => 'Diproses', 'desc' => 'Sedang disiapkan'],
-                    ['icon' => '🛍️', 'title' => 'Siap diambil', 'desc' => 'Pesanan siap'],
-                    ['icon' => '💗', 'title' => 'Selesai', 'desc' => 'Selamat menikmati']
+                    [
+                        'icon' => '📝',
+                        'title' => 'Menunggu',
+                        'desc' => 'Pesanan diterima'
+                    ],
+                    [
+                        'icon' => '👩‍🍳',
+                        'title' => 'Diproses',
+                        'desc' => 'Sedang disiapkan'
+                    ],
+                    [
+                        'icon' => '🛍️',
+                        'title' => 'Siap Diambil',
+                        'desc' => 'Pesanan siap diambil'
+                    ],
+                    [
+                        'icon' => '💗',
+                        'title' => 'Selesai',
+                        'desc' => 'Selamat menikmati'
+                    ]
                 ];
                 ?>
 
@@ -188,16 +265,21 @@ require __DIR__ . '/partials/header.php';
                         <div class="kk-timeline-step <?= $i < $statusIndex ? 'is-done' : '' ?> <?= $i === $statusIndex ? 'is-current' : '' ?>">
                             <div class="kk-timeline-icon">
                                 <?= $step['icon'] ?>
+
                                 <?php if ($i < count($steps) - 1): ?>
                                     <span class="kk-timeline-line"></span>
                                 <?php endif; ?>
                             </div>
+
                             <div class="kk-timeline-text">
                                 <strong><?= $step['title'] ?></strong>
                                 <small>
-                                    <?= $i === $statusIndex ? 'Status saat ini' : $step['desc'] ?>
+                                    <?= $i === $statusIndex
+                                        ? 'Status saat ini'
+                                        : $step['desc'] ?>
                                 </small>
                             </div>
+
                             <?php if ($i < $statusIndex): ?>
                                 <span class="kk-timeline-check">✓</span>
                             <?php elseif ($i === $statusIndex): ?>
@@ -213,7 +295,10 @@ require __DIR__ . '/partials/header.php';
                     <span>♡</span>
                     <div>
                         <strong>Status: <?= e($found['status']) ?></strong>
-                        <p>Status pesanan sedang menunggu pembaruan dari admin kantin.</p>
+                        <p>
+                            Status pesanan sedang menunggu pembaruan
+                            dari admin kantin.
+                        </p>
                     </div>
                 </div>
 
@@ -229,7 +314,10 @@ require __DIR__ . '/partials/header.php';
                         <span><?= e($it['product_name']) ?></span>
                         <small>Jumlah: <?= (int) $it['quantity'] ?></small>
                     </div>
-                    <strong><?= rupiah($it['price'] * $it['quantity']) ?></strong>
+
+                    <strong>
+                        <?= rupiah($it['price'] * $it['quantity']) ?>
+                    </strong>
                 </div>
             <?php endforeach; ?>
 
@@ -241,7 +329,10 @@ require __DIR__ . '/partials/header.php';
 
         <div class="kk-order-reminder">
             <span>💗</span>
-            <p>Terima kasih sudah memesan di KantinKita. Semoga harimu menyenangkan!</p>
+            <p>
+                Terima kasih sudah memesan di KantinKita.
+                Semoga harimu menyenangkan!
+            </p>
         </div>
     </section>
 
@@ -250,7 +341,10 @@ require __DIR__ . '/partials/header.php';
     <div class="kk-track-not-found">
         <div>🔍</div>
         <h3>Pesanan belum ditemukan</h3>
-        <p>Maaf, kode <b>#<?= e($lookup) ?></b> belum ditemukan. Periksa kembali nomor kode pesananmu, ya.</p>
+        <p>
+            Maaf, kode <b>#<?= e($lookup) ?></b> belum ditemukan.
+            Periksa kembali nomor kode pesananmu, ya.
+        </p>
     </div>
 
 <?php else: ?>
@@ -259,7 +353,10 @@ require __DIR__ . '/partials/header.php';
         <span>🥰</span>
         <div>
             <strong>Pesanan favoritmu tinggal dipantau!</strong>
-            <p>Setelah melakukan pemesanan, masukkan kode pesanan di atas untuk melihat perkembangannya.</p>
+            <p>
+                Setelah melakukan pemesanan, masukkan kode pesanan
+                di atas untuk melihat perkembangannya.
+            </p>
         </div>
     </div>
 

@@ -1,5 +1,10 @@
+
 <?php
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/queue.php';
+
+// Siapkan kolom antrean tanpa menghapus pesanan lama.
+queue_ensure_schema(db());
 
 $cart = $_SESSION['cart'] ?? [];
 
@@ -11,17 +16,19 @@ $items = [];
 $total = 0;
 
 foreach ($cart as $id => $qty) {
-    $s = db()->prepare(
-        'SELECT * FROM products WHERE id=? AND available=' .
-        (db()->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? 'TRUE' : '1')
+    $pdo = db();
+
+    $s = $pdo->prepare(
+        'SELECT * FROM products WHERE id = ? AND available = ' .
+        ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? 'TRUE' : '1')
     );
 
     $s->execute([$id]);
 
     if ($p = $s->fetch()) {
-        $p['qty'] = $qty;
+        $p['qty'] = (int) $qty;
         $items[] = $p;
-        $total += $p['price'] * $qty;
+        $total += (int) $p['price'] * (int) $qty;
     }
 }
 
@@ -49,13 +56,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Nama pemesan wajib diisi.';
     } else {
 
-        try {
-            $pdo = db();
-            $pdo->beginTransaction();
+        $pdo = db();
 
+        try {
+            // Mulai transaksi aman untuk membuat nomor antrean.
+            queue_start_transaction($pdo);
+
+            // Ambil nomor antrean berikutnya.
+            $queue = queue_next_number($pdo);
+
+            // Simpan pesanan beserta nomor antrean.
             $s = $pdo->prepare(
-                'INSERT INTO orders(customer_name,student_id,phone,pickup_time,notes,total)
-                 VALUES(?,?,?,?,?,?)'
+                'INSERT INTO orders
+                (customer_name, student_id, phone, pickup_time, notes, total, status, queue_date, queue_number)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
 
             $s->execute([
@@ -64,20 +78,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $phone,
                 $pickup,
                 $notes,
-                $total
+                $total,
+                'Menunggu',
+                $queue['date'],
+                $queue['number']
             ]);
 
             $orderId = (int) $pdo->lastInsertId();
 
+            // Ambil ID pesanan untuk PostgreSQL jika digunakan.
             if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql') {
                 $orderId = (int) $pdo->query(
                     "SELECT currval(pg_get_serial_sequence('orders','id'))"
                 )->fetchColumn();
             }
 
+            // Simpan semua menu yang dipesan.
             $it = $pdo->prepare(
-                'INSERT INTO order_items(order_id,product_id,product_name,quantity,price)
-                 VALUES(?,?,?,?,?)'
+                'INSERT INTO order_items
+                (order_id, product_id, product_name, quantity, price)
+                VALUES (?, ?, ?, ?, ?)'
             );
 
             foreach ($items as $p) {
@@ -90,7 +110,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
             }
 
-            $pdo->commit();
+            // Simpan seluruh pesanan dan nomor antrean sekaligus.
+            queue_commit($pdo);
 
             unset($_SESSION['cart']);
 
@@ -100,9 +121,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         } catch (Throwable $e) {
 
-            if (db()->inTransaction()) {
-                db()->rollBack();
-            }
+            queue_rollback($pdo);
+
+            error_log('Checkout KantinKita: ' . $e->getMessage());
 
             $error = 'Pesanan belum berhasil disimpan. Coba lagi.';
         }
@@ -340,7 +361,7 @@ require __DIR__ . '/partials/header.php';
                                 alt="<?= e($p['name']) ?>"
                             >
                         <?php else: ?>
-                            <span><?= e($p['emoji']) ?></span>
+                            <span><?= e($p['emoji'] ?? '🍱') ?></span>
                         <?php endif; ?>
                     </div>
 
